@@ -51,7 +51,6 @@ std::vector<std::pair<std::string, std::string>> nv_default_env(int major, int m
             {"STRATA_ADAPT_LAG", "2"},           //           LAG=2 on its own is +4.2% of the +9.5%
             {"STRATA_SIDE_MIXER", "2"},          // -2.16
             {"STRATA_ATTN_DAILY", "1"},          // -2.06
-            {"STRATA_GR_UP75", "1"},             // -1.07
             {"STRATA_QSA_ROWS", "1"},            // -0.42
             {"STRATA_B6_MMVQ_ROWS", "1"},        // -0.36
         };

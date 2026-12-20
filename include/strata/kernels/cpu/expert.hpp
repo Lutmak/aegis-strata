@@ -33,16 +33,16 @@
 namespace strata::kernels::cpu {
 
 // ---- geometry, all of it fixed by the artifact (tools/verify_q2_0_geometry.py: 202/202 tensors at QK=64) ----
-inline constexpr int H = 2560;      // n_embd
-inline constexpr int FF = 640;      // expert intermediate width
-inline constexpr int NE = 512;      // routed experts per layer
+inline constexpr int H = 2048;      // n_embd
+inline constexpr int FF = 512;      // expert intermediate width
+inline constexpr int NE = 256;      // routed experts per layer
 static_assert(H == strata::core::kCompiledGeometry.n_embd && FF == strata::core::kCompiledGeometry.n_ff,
               "the CPU expert path is compiled for core/geometry.hpp");
 inline constexpr int QK = 64;       // QK2_0: weights per fp16 scale
 inline constexpr int QKA = 32;      // QK8_1/QK8_0: ACTIVATION elements per scale
 inline constexpr int BB = 18;       // bytes per 64-weight Q2_0 block: 2 fp16-scale + 16 codes
 inline constexpr int MAXC = H / QKA;             // 80 activation chunks across the widest reduction
-inline constexpr int ROW_GU = H * 2 / 8;         // 640 B of codes per gate/up row
+inline constexpr int ROW_GU = H * 2 / 8;         // 512 B of codes per gate/up row
 inline constexpr int ROW_D = FF * 2 / 8;         // 160 B of codes per down row
 inline constexpr int SC_GU = H / QK;             // 40 weight blocks per gate/up row
 inline constexpr int SC_D = FF / QK;             // 10 weight blocks per down row
@@ -64,7 +64,7 @@ inline constexpr size_t O_D_SCALES = O_GU_SCALES + 2ull * FF * SC_GU * 2;
 ///
 /// `hx[k] = scale[k] * sum[k]` is the weight-independent correction the Q2_0 identity needs
 /// (`sum (c-1) d_w xhat d_x = d_w (d_x*sum(c*xhat) - d_x*sum(xhat))`), precomputed once per layer rather than
-/// once per row: 640 rows would otherwise recompute it 640 times.
+/// once per row: 512 rows would otherwise recompute it 512 times.
 struct ActQ {
     alignas(64) int8_t q[H];
     float scale[MAXC];
@@ -130,7 +130,7 @@ void s2_expert_vnni(const uint8_t* blob, const float* x, float* out, ExpertScrat
 /// Workers may share this read-only activation; each must own its scratch/output.
 ///
 /// This split exists for the pool.  A layer runs TEN experts against ONE activation, so quantizing inside
-/// `s2_expert_vnni` would do the same 2560-element conversion ten times per layer per token - 480 redundant
+/// `s2_expert_vnni` would do the same 2048-element conversion eight times per layer per token - redundant
 /// conversions per token.  P2.S3's work item is `(blob, x-hat quantized, block sums, weight, out)`, and this
 /// is the entry point that matches it.
 void s2_expert_vnni_q(const uint8_t* blob, const ActQ& a1, float* out, ExpertScratch& ws);

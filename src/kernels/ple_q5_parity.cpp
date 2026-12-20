@@ -30,24 +30,24 @@ double check(const char* path, strata::kernels::PleIo mode, const uint8_t* bytes
     const uint32_t probes[] = {0, 1, 12345, 20000003, (uint32_t) (table.rows() - 1)};
     double max_abs = 0.0;
     for (uint32_t row : probes) {
-        float got[160], want[160];
+        float got[strata::kernels::PLE_HEAD_DIM], want[strata::kernels::PLE_HEAD_DIM];
         table.read_row(row, got);
-        traits->to_float(bytes + (size_t) row * row_bytes, want, 160);
-        for (int i = 0; i < 160; ++i)
+        traits->to_float(bytes + (size_t) row * row_bytes, want, strata::kernels::PLE_HEAD_DIM);
+        for (int i = 0; i < strata::kernels::PLE_HEAD_DIM; ++i)
             max_abs = std::max(max_abs, (double) std::fabs(got[i] - want[i]));
     }
     uint32_t rows[16];
     for (int i = 0; i < 16; ++i) rows[i] = probes[i % 5];
-    float batch[16 * 160];
+    float batch[16 * strata::kernels::PLE_HEAD_DIM];
     if (!table.issue(rows) || !table.collect(batch, err)) {
         std::fprintf(stderr, "collect: %s\n", err.c_str());
         return -1.0;
     }
     for (int h = 0; h < 16; ++h) {
-        float want[160];
-        traits->to_float(bytes + (size_t) rows[h] * row_bytes, want, 160);
-        for (int i = 0; i < 160; ++i)
-            max_abs = std::max(max_abs, (double) std::fabs(batch[h * 160 + i] - want[i]));
+        float want[strata::kernels::PLE_HEAD_DIM];
+        traits->to_float(bytes + (size_t) rows[h] * row_bytes, want, strata::kernels::PLE_HEAD_DIM);
+        for (int i = 0; i < strata::kernels::PLE_HEAD_DIM; ++i)
+            max_abs = std::max(max_abs, (double) std::fabs(batch[h * strata::kernels::PLE_HEAD_DIM + i] - want[i]));
     }
     return max_abs;
 }

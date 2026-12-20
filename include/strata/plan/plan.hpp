@@ -19,21 +19,21 @@
 
 namespace strata::plan {
 
-// ---- model geometry (the real Qwen3.8-Flash-Next artifact) ------------------
+// ---- model geometry (the real Qwen4-35B-A3B artifact) -----------------------
 struct Geometry {
-    int n_layers = 48;
-    int n_qsa_layers = 12; // layers 3, 7, ... 47 - the full-attention ones
+    int n_layers = 40;
+    int n_qsa_layers = 10; // layers 3, 7, ... 39 - the full-attention ones
     int n_kv_heads = 2;
     int head_dim = 256;
     int kv_group = 64; // INT8 KV is grouped-64: one fp16 scale per 64 elements
     int qsa_block = 4; // the indexer pools one key per 4-token block
     /// THE INDEXER'S KEY STORE, and the trap that has now been walked into twice in opposite directions.
     ///
-    /// `indexer.q_proj.weight` is [2560, 512] = **4 QUERY heads** of 128.  `indexer.k_proj.weight` is
-    /// [2560, 128] = **ONE shared KEY head**.  The queries are not cached; only the key is.  So the cache
+    /// `indexer.q_proj.weight` is [2048, 512] = **4 QUERY heads** of 128.  `indexer.k_proj.weight` is
+    /// [2048, 128] = **ONE shared KEY head**.  The queries are not cached; only the key is.  So the cache
     /// holds one 128-wide key per TOKEN, pooled to one per `qsa_block`-token block - which
     /// `include/strata/kernels/qsa.hpp` states directly: `pooled (max_cells/idx_block + 1, idx_dim)`, and
-    /// its own note that the fp32 store is "50 MiB at 32K" (12 layers x 8192 blocks x 128 x 4 B = 48 MiB).
+    /// its own note that the fp32 store is "50 MiB at 32K" (10 layers x 8192 blocks x 128 x 4 B = 40 MiB).
     ///
     ///   original      indexer_heads(1) * head_dim(256) / 4  = 64 B/token/layer   2x too big
     ///   round 194     indexer_heads(4) * key_dim(128) / 4   = 128 B/token/layer  4x too big

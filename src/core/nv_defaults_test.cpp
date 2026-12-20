@@ -43,13 +43,13 @@ int main() {
     // cc_major_of/cc_minor_of. A test for a default must not inherit the environment that overrides the default.
     for (const char* name : {"STRATA_SM86_PERF", "STRATA_EMULATE_CC",
                              "STRATA_ADAPT_NOWAIT", "STRATA_ADAPT_LAG", "STRATA_SIDE_MIXER", "STRATA_ATTN_DAILY",
-                             "STRATA_GR_UP75", "STRATA_QSA_ROWS", "STRATA_B6_MMVQ_ROWS",
+                             "STRATA_QSA_ROWS", "STRATA_B6_MMVQ_ROWS",
                              "STRATA_CPU_IQ_ALL_EXACT1", "STRATA_GU_SWIGLU"}) {
         unsetenv(name);
     }
 
     // The table is sm_86's alone: no other Ampere capability, and nothing above or below it, has been measured.
-    CHECK(nv_default_env(8, 6).size() == 7);
+    CHECK(nv_default_env(8, 6).size() == 6);
     CHECK(nv_default_env(8, 0).empty());   // A100
     CHECK(nv_default_env(8, 9).empty());   // RTX 40
     CHECK(nv_default_env(7, 5).empty());
@@ -63,7 +63,6 @@ int main() {
     CHECK(has(t, "STRATA_ADAPT_LAG", "2"));
     CHECK(has(t, "STRATA_SIDE_MIXER", "2"));
     CHECK(has(t, "STRATA_ATTN_DAILY", "1"));
-    CHECK(has(t, "STRATA_GR_UP75", "1"));
     CHECK(has(t, "STRATA_QSA_ROWS", "1"));
     CHECK(has(t, "STRATA_B6_MMVQ_ROWS", "1"));
 
@@ -89,15 +88,15 @@ int main() {
     }
     for (const char* v : {"1", "true", "TRUE", "yes", "on", "On"}) {
         setenv("STRATA_SM86_PERF", v, 1);
-        CHECK(nv_default_env(8, 6).size() == 7);
+        CHECK(nv_default_env(8, 6).size() == 6);
     }
     unsetenv("STRATA_SM86_PERF");
-    CHECK(nv_default_env(8, 6).size() == 7);
+    CHECK(nv_default_env(8, 6).size() == 6);
 
     // apply: sets what the operator has not set, and reports exactly those.
     for (const auto& kv : nv_default_env(8, 6)) unsetenv(kv.first.c_str());
     const auto set = apply_nv_defaults(8, 6);
-    CHECK(set.size() == 7);
+    CHECK(set.size() == 6);
     CHECK(names(set, "STRATA_ADAPT_LAG"));
     const char* lag_v = std::getenv("STRATA_ADAPT_LAG");
     CHECK(lag_v != nullptr && std::string(lag_v) == "2");
@@ -110,13 +109,13 @@ int main() {
     // worst to get wrong: a default silently overriding a deliberate STRATA_SIDE_MIXER=0.
     for (const auto& kv : nv_default_env(8, 6)) unsetenv(kv.first.c_str());
     setenv("STRATA_SIDE_MIXER", "0", 1);
-    setenv("STRATA_GR_UP75", "7", 1);
+    setenv("STRATA_QSA_ROWS", "7", 1);
     const auto set2 = apply_nv_defaults(8, 6);
     CHECK(!names(set2, "STRATA_SIDE_MIXER"));
-    CHECK(!names(set2, "STRATA_GR_UP75"));
-    CHECK(set2.size() == 5);
+    CHECK(!names(set2, "STRATA_QSA_ROWS"));
+    CHECK(set2.size() == 4);
     CHECK(std::string(std::getenv("STRATA_SIDE_MIXER")) == "0");
-    CHECK(std::string(std::getenv("STRATA_GR_UP75")) == "7");
+    CHECK(std::string(std::getenv("STRATA_QSA_ROWS")) == "7");
 
     // A capability with no table sets nothing at all.
     for (const auto& kv : nv_default_env(8, 6)) unsetenv(kv.first.c_str());

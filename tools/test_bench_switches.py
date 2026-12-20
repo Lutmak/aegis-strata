@@ -39,11 +39,11 @@ class ArmsTest(unittest.TestCase):
         self.assertEqual(arms["on"].engine_args, [])
 
     def test_drop_compares_the_table_minus_one_switch_against_the_table(self) -> None:
-        arms = bs.arms_for("STRATA_GR_UP75")
-        self.assertNotIn("STRATA_GR_UP75", arms["off"].env)
-        self.assertIn("STRATA_GR_UP75", arms["on"].env)
+        arms = bs.arms_for("STRATA_QSA_ROWS")
+        self.assertNotIn("STRATA_QSA_ROWS", arms["off"].env)
+        self.assertIn("STRATA_QSA_ROWS", arms["on"].env)
         # Everything else is present in both, or the pair would isolate more than the one switch.
-        self.assertEqual(set(arms["on"].env) - set(arms["off"].env), {"STRATA_GR_UP75"})
+        self.assertEqual(set(arms["on"].env) - set(arms["off"].env), {"STRATA_QSA_ROWS"})
         self.assertEqual(len(arms["off"].env), len(bs.SM86_SWITCHES) - 1)
 
     def test_drop_refuses_a_switch_outside_the_table(self) -> None:

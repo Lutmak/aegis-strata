@@ -37,14 +37,14 @@ namespace {
 // THE BLOB'S OWN GEOMETRY, from `include/strata/kernels/cpu/expert.hpp`.  Restated as literals because that
 // header is the CPU path's and this file must not silently follow it if the two ever disagree: the sizes below
 // are what the CPU kernel's indexing computes, and `moe_hit_parity` compares the two end to end.
-constexpr int H = 2560;
-constexpr int FF = 640;
+constexpr int H = 2048;
+constexpr int FF = 512;
 static_assert(H == strata::core::kCompiledGeometry.n_embd && FF == strata::core::kCompiledGeometry.n_ff, "s2_expert_grouped is compiled for core/geometry.hpp");
 constexpr int QK = 64;                       // Q2_0's group: one fp16 scale per 64 weights
-constexpr int ROW_GU = H / 4;                // 640 B of codes per gate/up row (2 bits per element)
-constexpr int ROW_D = FF / 4;                // 160 B per down row
-constexpr int SC_GU = H / QK;                // 40 fp16 scales per gate/up row
-constexpr int SC_D = FF / QK;                // 10 per down row
+constexpr int ROW_GU = H / 4;                // 512 B of codes per gate/up row (2 bits per element)
+constexpr int ROW_D = FF / 4;                // 128 B per down row
+constexpr int SC_GU = H / QK;                // 32 fp16 scales per gate/up row
+constexpr int SC_D = FF / QK;                // 8 per down row
 constexpr size_t O_D_CODES = (size_t) 2 * FF * ROW_GU;
 constexpr size_t O_GU_SCALES = O_D_CODES + (size_t) H * ROW_D;
 constexpr size_t O_D_SCALES = O_GU_SCALES + (size_t) 2 * FF * SC_GU * 2;

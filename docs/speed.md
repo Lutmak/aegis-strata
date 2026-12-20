@@ -9,7 +9,7 @@ The **seven sm_86 switches** below are on by default. They change the order floa
 they move the exact token ids while computing the same model. That is the trade the next few sections are about.
 
 The **route tail skip** is the other one, and it is *off* by default here. It drops some of the experts a token
-was routed through, so it computes less of the model. It is worth more speed than all seven switches put
+was routed through, so it computes less of the model. It is worth more speed than all six switches put
 together — ×1.14 to ×1.34 of decode on this card — and it changes 11% to 16% of the model's own argmaxes.
 Upstream ships it on for every CUDA card; this fork does not, and
 [what the route tail skip is, and what it costs here](#what-the-route-tail-skip-is-and-what-it-costs-here) is
@@ -22,9 +22,9 @@ itself at startup. They are worth about **+9.7% decode speed** and 2 MiB of GPU 
 to stderr every time it does it, so it is never silent:
 
 ```
-strata: sm_86: 7 speed switches on by default, and the token ids differ from this engine without them
+strata: sm_86: 6 speed switches on by default, and the token ids differ from this engine without them
 (docs/speed.md; STRATA_SM86_PERF=0 turns them off, a switch you set is kept): ADAPT_NOWAIT ADAPT_LAG
-SIDE_MIXER ATTN_DAILY GR_UP75 QSA_ROWS B6_MMVQ_ROWS
+SIDE_MIXER ATTN_DAILY QSA_ROWS B6_MMVQ_ROWS
 ```
 
 **On any other card nothing is set and that line never prints.** The table is keyed on compute capability 8.6
@@ -54,7 +54,7 @@ STRATA_SM86_PERF=0 build/bin/aegis --engine build/bin/strata ...
 
 The switch is an **off** switch and it fails closed: any value that is not plainly "on" (`1`, `true`, `yes`, `on`)
 turns the table off, including an empty one. So `STRATA_SM86_PERF=`, `=0`, `=false` and `=no` all disable it, and
-only `STRATA_SM86_PERF=1` re-enables it explicitly. If you set one of the seven switches yourself, your value is
+only `STRATA_SM86_PERF=1` re-enables it explicitly. If you set one of the six switches yourself, your value is
 kept and the startup line names one fewer switch.
 
 This is a weaker guarantee than the one the AMD gfx1151 table makes next door in
@@ -73,7 +73,7 @@ default, so both arms of every pair below were answering tokens from fewer than 
 And they were taken with the harness configured at `--prefill auto --max-context 32768`, where it now runs the
 README's line (`--prefill 4096 --max-context 131072 --vram-reserve-mib 1152`) — the prompt path's borrow differs
 by 1.5 GiB between those, and the expert cache is sized against the reserve at load. The deltas are paired, so
-the *relative* figures below are the best evidence there is for which of the seven switches earn their place, and
+the *relative* figures below are the best evidence there is for which of the six switches earn their place, and
 the absolute tok/s are not comparable to anything else in this file. Re-measuring the drop-one table at the
 shipped line, with the skip off, is a job nobody has done.
 
@@ -94,7 +94,6 @@ What each switch is worth, as the cost in tok/s of removing it from the full tab
 | `STRATA_ADAPT_NOWAIT=1` + `STRATA_ADAPT_LAG=2` | **−3.66** | −6.3, −0.8 |
 | `STRATA_SIDE_MIXER=2` | −2.16 | −1.2, −2.3 |
 | `STRATA_ATTN_DAILY=1` | −2.06 | −1.2, −1.3 |
-| `STRATA_GR_UP75=1` | −1.07 | −0.9, −1.8 |
 | `STRATA_QSA_ROWS=1` | −0.42 | −0.5, −1.2 |
 | `STRATA_B6_MMVQ_ROWS=1` | −0.36 | 0.0, −1.7 |
 | `STRATA_CPU_IQ_ALL_EXACT1=1` | **+0.02 — nothing** | −3.3, −0.6 |
@@ -340,7 +339,7 @@ on this pack by nothing at all.**
 
 ### It is bit-exact, which is unusual for a speed switch here
 
-It does not belong with the seven switches above: it changes no output. The kernel declines any launch whose sums MMQ
+It does not belong with the six switches above: it changes no output. The kernel declines any launch whose sums MMQ
 would add in a different order (`mmq::launch_splits_k`), and what it does run is MMQ's tiling-mode sum bit for bit.
 Checked on this card at six prompt lengths against three routing distributions — 0 differing words in every case, 97
 to 32,768 tokens, up to 1,258,291,200 words compared. Two things make that check worth believing:

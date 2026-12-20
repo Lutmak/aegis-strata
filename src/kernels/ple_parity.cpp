@@ -123,15 +123,15 @@ std::vector<uint8_t> read_path(const char* path) {
 
 /// Dequantize one IQ4_NL row with an INTERLEAVED nibble order, to show the correct split-half order is
 /// observable.  Deliberately shares nothing with the kernel's decoder.
-void deq_interleaved(const uint8_t* row, float* out160) {
+void deq_interleaved(const uint8_t* row, float* out_head) {
     for (int b = 0; b < k::PLE_HEAD_DIM / 32; ++b) {
         const uint8_t* blk = row + (size_t) b * 18;
         uint16_t db;
         std::memcpy(&db, blk, 2);
         const float d = k::f32_from_f16(db);
         for (int j = 0; j < 16; ++j) {
-            out160[b * 32 + 2 * j] = d * (float) k::iq4nl_code(blk[2 + j] & 0x0F);
-            out160[b * 32 + 2 * j + 1] = d * (float) k::iq4nl_code(blk[2 + j] >> 4);
+            out_head[b * 32 + 2 * j] = d * (float) k::iq4nl_code(blk[2 + j] & 0x0F);
+            out_head[b * 32 + 2 * j + 1] = d * (float) k::iq4nl_code(blk[2 + j] >> 4);
         }
     }
 }

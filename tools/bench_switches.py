@@ -64,7 +64,6 @@ SM86_SWITCHES: dict[str, str] = {
     "STRATA_ADAPT_LAG": "2",
     "STRATA_SIDE_MIXER": "2",
     "STRATA_ATTN_DAILY": "1",
-    "STRATA_GR_UP75": "1",
     "STRATA_QSA_ROWS": "1",
     "STRATA_B6_MMVQ_ROWS": "1",
 }

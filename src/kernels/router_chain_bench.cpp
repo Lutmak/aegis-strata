@@ -27,7 +27,7 @@ int main(int argc, char** argv) {
     setvbuf(stdout, nullptr, _IONBF, 0);
     const int T = argc > 1 ? std::atoi(argv[1]) : 2;
     const int reps = argc > 2 ? std::atoi(argv[2]) : 20;
-    const int L = 48, N = 2560, NE = 512, KK = 10;
+    const int L = 40, N = 2048, NE = 256, KK = 8;
     std::mt19937 rng(3);
     std::normal_distribution<float> nd(0.f, 1.f);
     std::vector<uint16_t> w((size_t) NE * N);

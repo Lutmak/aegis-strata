@@ -5,10 +5,10 @@ Point your coding agent at it instead of a cloud provider.
 
 |  |  |
 |---|---|
-| **Model** | Qwen3.8-Flash-Next (GSQ-RCO IQ3_XXS) — one model, and nothing else |
-| **Hardware** | one NVIDIA GPU; 12 GB is enough, plus about 43 GB of system RAM |
-| **Reads** | 1,180–2,196 tokens/s, rising with the length of the prompt |
-| **Writes** | 72–87 tokens/s, computing every expert each token was routed through |
+| **Model** | Qwen4-35B-A3B (Unsloth UD-IQ4_XS) — one model, and nothing else |
+| **Hardware** | one NVIDIA GPU; 12 GB is enough, plus about 32 GB of system RAM |
+| **Reads** | not yet measured on this model (see [Speed and memory](#speed-and-memory)) |
+| **Writes** | not yet measured on this model (see [Speed and memory](#speed-and-memory)) |
 | **Context** | 131,072 tokens (128K) |
 | **Network** | the process that sees your prompts has none: empty namespace, no sockets, no DNS |
 | **Install** | `git clone`, `make build`, `make test` — no binary, no installer, no account, no `sudo` |
@@ -256,18 +256,26 @@ look like a failure and does not trip that restart.
 
 ## Speed and memory
 
-Measured on one machine — RTX 3080 Ti (12 GB), Ryzen 9 7900X, 62 GB RAM, Arch Linux — using the
-command above. These are that machine's numbers, not a promise about yours, and not a comparison
-against any other engine.
+**These numbers have not been taken yet on Qwen4-35B-A3B.** The table below held this fork's own
+measurements of Qwen3.8-Flash-Next, the model it served until the engine was recompiled for Qwen4's
+geometry. Every rate in it was a property of that model on these kernels, so none of it carries over,
+and the honest value for each row today is "not measured".
+
+Upstream has published Qwen4-35B-A3B rates on a 12 GB card, but on *their* engine, not these kernels;
+they are a reason to expect this model to be faster and lighter, not a measurement of this build. They
+are not reproduced here, because a number in this document is supposed to be one this fork took.
 
 | | |
 |---|---|
-| Load until ready | 14–18 s |
-| Reading your prompt | 1,180 tokens/s at 2K, 2,093 at 8K, 2,140 at 34K, 2,196 at 96K, 2,156 at 124K |
-| Writing the answer | 72–87 tokens/s for a short answer, the whole model; 57 with a 124K prompt already in front of it; 85–101 with `--tail-skip 7` |
-| GPU memory at peak | 11,202 MiB of 12,288; the worst case measured left 1,086 MiB free |
-| System RAM at peak | 43 GB |
-| Context | 131,072 tokens with `--kv int8`, measured full |
+| Load until ready | not measured |
+| Reading your prompt | not measured |
+| Writing the answer | not measured |
+| GPU memory at peak | not measured |
+| System RAM at peak | not measured |
+| Context | not measured |
+
+The method has not changed, and re-taking them is the command above plus `tools/bench_switches.py`;
+what follows describes how the previous set was taken and still applies.
 
 Prompt reading is quoted at several lengths on purpose: the rate climbs with the prompt, because a
 fixed per-request cost is spread over more tokens. A single figure would be misleading, and an
@@ -286,8 +294,9 @@ below, were measured while the route tail skip was still on; both are ratios bet
 had it equally on, so the comparisons stand, but do not read either absolute number as a rate this
 command line produces today. The rates in the table above are the current ones.
 
-**Seven speed switches are on by default on an RTX 30-series card**, worth about +9.7% of that
-writing speed for 2 MiB of GPU memory. They also change the model's exact wording, so
+**Six speed switches are on by default on an RTX 30-series card.** Their worth was last measured on
+Qwen3.8-Flash-Next with a seventh switch that this geometry removed, so the figure is not quoted here
+until it is re-taken. They also change the model's exact wording, so
 `docs/speed.md` is the disclosure: what they are, what each is worth, how to turn them off with
 `STRATA_SM86_PERF=0`, and how to re-measure them on a card that is not this one with
 `tools/bench_switches.py`. If your GPU is not an RTX 30-series, none of them are on and that
@@ -296,7 +305,7 @@ document is where to start looking for the same win.
 **An eighth setting is deliberately off, and it is the fastest one available.** The engine this
 forked from drops some of the experts a token was routed through when they are not in the GPU's
 cache — it calls this the route tail skip, and it is on by default there for every NVIDIA card. It
-is worth **×1.14 to ×1.34 of writing speed** on this card, more than all seven switches together,
+is worth **×1.14 to ×1.34 of writing speed** on this card, more than all six switches together,
 and it costs **11% to 16% of the model's own argmaxes** against a measured floor of zero. Those two
 figures come from different paths — the speed from decode, the cost from prompt reading, which is
 the only path on this engine reproducible enough to measure a change this size — and the cost is an

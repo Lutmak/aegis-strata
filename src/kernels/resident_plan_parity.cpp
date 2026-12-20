@@ -32,7 +32,7 @@ void ck(cudaError_t e, const char* w) {
 }  // namespace
 
 int main() {
-    const int K = 10, NE = 512;
+    const int K = 8, NE = 256;
     const long long capx = (long long) k::kVerifyMaxT * K;
     const long long ptr_off = ((4 + (capx + 1) + 2 * capx) + 1) & ~1ll;
     const size_t plan_words = (size_t) (ptr_off + 4 * capx + capx + 16);
