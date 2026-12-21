@@ -13,6 +13,9 @@
 #pragma once
 
 #include <cstdint>
+
+#include "strata/core/geometry.hpp"
+#include "strata/kernels/cpu/expert.hpp"
 #include <stdexcept>
 #include <string>
 #include <vector>
@@ -21,8 +24,8 @@ namespace strata::plan {
 
 // ---- model geometry (the real Qwen4-35B-A3B artifact) -----------------------
 struct Geometry {
-    int n_layers = 40;
-    int n_qsa_layers = 10; // layers 3, 7, ... 39 - the full-attention ones
+    int n_layers = (int) core::kCompiledGeometry.n_layers;
+    int n_qsa_layers = (int) core::kCompiledGeometry.n_qsa_layers(); // layers 3, 7, ... - the full-attention ones
     int n_kv_heads = 2;
     int head_dim = 256;
     int kv_group = 64; // INT8 KV is grouped-64: one fp16 scale per 64 elements
@@ -42,25 +45,27 @@ struct Geometry {
     /// Round 194 "fixed" this by reading `indexer.head_count = 4` out of the metadata and multiplying by it -
     /// right about the metadata, wrong about what was being counted.  **A head count in the metadata does not
     /// say WHICH tensor it counts.**
-    int indexer_q_heads = 4;    // query heads: they multiply the SCORES, and cost no cache at all
-    int indexer_key_heads = 1;  // k_proj is [n_embd, 128]: ONE shared key head
-    int indexer_key_dim = 128;  // the key width, and the width of the thing that IS cached
+    int indexer_q_heads = (int) core::kCompiledGeometry.idx_q_heads;  // they multiply the SCORES, and cost no cache
+    int indexer_key_heads = 1;  // k_proj is [n_embd, idx_key_dim]: ONE shared key head
+    int indexer_key_dim = (int) core::kCompiledGeometry.idx_key_dim;  // the width of the thing that IS cached
 
-    /// GDN geometry.  upstream's `docs/semantics.md`: `ssm.state_size = 128`, `ssm.time_step_rank = 48` (the v heads),
-    /// `ssm.conv_kernel = 4`, and `n_embd_r() = (d_conv-1) * (ssm_d_inner + 2*n_group*d_state) = 3 * 10240`.
-    int ssm_state_size = 128;
-    int ssm_v_heads = 48;
-    int ssm_d_conv = 4;
-    int ssm_conv_channels = 10240;
+    /// GDN geometry, from the one pin: `n_embd_r() = (d_conv-1) * (ssm_d_inner + 2*n_group*d_state)`.
+    /// These are read rather than restated because half of them were left behind at the last re-point, which
+    /// made the planner over-reserve VRAM by ~50% on state and hand back fewer cache slots than the card holds.
+    int ssm_state_size = (int) core::kCompiledGeometry.ssm_state_size;
+    int ssm_v_heads = (int) core::kCompiledGeometry.ssm_v_heads;
+    int ssm_d_conv = (int) core::kCompiledGeometry.ssm_d_conv;
+    int ssm_conv_channels = (int) core::kCompiledGeometry.ssm_conv_channels;
 
-    /// 36 of the 48 layers are GDN; the rest are QSA.  Declared as a derivation rather than a third constant,
+    /// Most layers are GDN; every `qsa_interval`-th is QSA.  Declared as a derivation rather than a third constant,
     /// because a `n_gdn_layers = 36` alongside `n_layers` and `n_qsa_layers` is a third thing to keep in step.
     int n_gdn_layers() const { return n_layers - n_qsa_layers; }
 };
 
 // ---- byte costs ------------------------------------------------------------
 struct Costs {
-    uint64_t expert_blob = 1382400; // one expert's gate_up+down, codes and scales (architecture §3.2)
+    /// one expert's gate_up+down, codes and scales (architecture §3.2), from the blob layout itself
+    uint64_t expert_blob = strata::kernels::cpu::BLOB;
     uint64_t dense_bytes = 0;       // from the manifest: every non-expert tensor, canonical form
     uint64_t embd_bytes = 0;        // token embedding
     uint64_t mtp_bytes = 0;         // multi-token-prediction head, when present

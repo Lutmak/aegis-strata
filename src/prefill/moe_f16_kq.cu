@@ -30,6 +30,7 @@
 #include "moe_f16_kq.hpp"
 
 #include "moe_f16_common.cuh"
+#include "geometry.cuh"
 
 #include "ggml.h"
 
@@ -41,7 +42,7 @@ namespace {
 using namespace f16;
 
 constexpr int T_Q4_K = GGML_TYPE_Q4_K, T_Q5_K = GGML_TYPE_Q5_K;
-constexpr int GU_NS = 2560 / 64, D_NS = 640 / 64;   // stages of 64 values
+constexpr int GU_NS = kEmbd / 64, D_NS = kFF / 64;  // stages of 64 values
 constexpr int FEAT = 64;                             // features (gate rows = up rows) per gate/up item
 
 // Byte i of the 16-byte K-quant block header (d, dmin, scales[12]).

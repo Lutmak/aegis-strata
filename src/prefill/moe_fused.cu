@@ -20,6 +20,7 @@
 #include "strata/prefill/moe_fused.hpp"
 #include "strata/kernels/gfx_arch.hpp"
 #include "strata/core/emulate.hpp"
+#include "geometry.cuh"
 
 #include <cuda_fp16.h>
 #include <cuda_runtime.h>
@@ -43,11 +44,11 @@ void ck(cudaError_t e, const char* what) {
 constexpr int AB = 80;                  // activation bytes per 64 values: 64 codes, then {d0, c0, d1, c1}
 constexpr int MAGIC = 0x4B400000;       // the bits of 1.5 * 2^23
 constexpr float MAGICF = 12582912.0f;
-// The Strata Q2_0 blob (moe_mmq.cu strata_q2_kernel, kernels.cu blob_dequant_kernel): gate/up codes [1280][640 B]
-// (rows interleaved: gate of feature f at row 2f, its up at 2f + 1), down codes [2560][160 B], gate/up scales
-// [1280][40] fp16, down scales [2560][10] fp16.
-constexpr size_t O_GU_CODES = 0, O_D_CODES = (size_t) 1280 * 640, O_GU_SC = O_D_CODES + (size_t) 2560 * 160,
-                 O_D_SC = O_GU_SC + (size_t) 1280 * 40 * 2;
+// The Strata Q2_0 blob (moe_mmq.cu strata_q2_kernel, kernels.cu blob_dequant_kernel): gate/up codes
+// [kGxU][ROW_GU B] (rows interleaved: gate of feature f at row 2f, its up at 2f + 1), down codes
+// [kEmbd][ROW_D B], gate/up scales [kGxU][SC_GU] fp16, down scales [kEmbd][SC_D] fp16.
+constexpr size_t O_GU_CODES = 0, O_D_CODES = (size_t) kGxU * ROW_GU, O_GU_SC = O_D_CODES + (size_t) kEmbd * ROW_D,
+                 O_D_SC = O_GU_SC + (size_t) kGxU * SC_GU * 2;
 constexpr int THREADS = 512;            // 16 warps: 4 along the weight rows (64 each) x 4 along the tile rows (16 each)
 constexpr int WROWS = 256;              // weight rows per work item: 128 features of gate/up, or 256 outputs of down
 constexpr int STAGES = 4;               // cp.async pipeline depth, one 64-weight block of K per stage
@@ -219,7 +220,7 @@ __device__ __forceinline__ void mma_s8(int (&d)[4], const uint32_t (&a)[4], uint
 
 // One work item = (tile of up to 64 routed rows of expert e, a block of 256 weight rows); a persistent grid walks
 // the batch's items (their count is on the device).  GU: gate/up rows of 128 features against the rows' tokens'
-// activations (`act` per token, 2560 values), SwiGLU, H to int8 per 32 features into `out` (per row, 640 values).
+// activations (`act` per token, kEmbd values), SwiGLU, H to int8 per 32 features into `out` (per row, kFF values).
 // !GU: down rows (256 outputs) against H (`act` per row), FP32 into `dm` per row.
 // Warp (wf, wt): weight rows 64 wf.. as four m16 tiles (GU: a tile = 8 features, its gate rows as mma rows 0-7 and
 // its up rows as 8-15, so a lane holds gate and up of one feature: SwiGLU in registers), tile rows 16 wt.. as two n8.
@@ -230,7 +231,7 @@ expert_kernel(const Batch b, const Tables tb, const uint8_t* __restrict__ act, c
 #if defined(__CUDA_ARCH__) && __CUDA_ARCH__ >= 750
     constexpr int NKB = GU ? 40 : 10;                 // 64-weight blocks along K
     constexpr int NFB = GU ? 5 : 10;                  // weight-row blocks per tile
-    constexpr int CODE_LD = GU ? 640 : 160;           // code bytes per weight row
+    constexpr int CODE_LD = GU ? ROW_GU : ROW_D;      // code bytes per weight row
     constexpr size_t O_CODES = GU ? O_GU_CODES : O_D_CODES, O_SC = GU ? O_GU_SC : O_D_SC;
     constexpr int ACT_LD = NKB * AB;                  // bytes per activation row: 3200 (a token), 800 (a row's H)
     constexpr unsigned M2 = 0x03030303u;
@@ -372,7 +373,7 @@ expert_kernel(const Batch b, const Tables tb, const uint8_t* __restrict__ act, c
 #pragma unroll
                     for (int q = 0; q < 4; ++q) {
                         const int r = nb0 + 8 * n + 2 * tig + (q & 1);
-                        if (r < nrows) dm[(size_t) (row0 + r) * 2560 + rbase + (q < 2 ? ra[i] : rb[i])] = acc[i][n][q];
+                        if (r < nrows) dm[(size_t) (row0 + r) * kEmbd + rbase + (q < 2 ? ra[i] : rb[i])] = acc[i][n][q];
                     }
                 }
         }
@@ -417,8 +418,8 @@ expert_w11_kernel(const Batch b, const Tables tb, const uint8_t* __restrict__ ac
                   uint8_t* __restrict__ out, float* __restrict__ dm) {
 #if STRATA_FUSED_W11
     constexpr int NKB = GU ? 40 : 10;                 // 64-weight blocks along K
-    constexpr int NFB = (GU ? 1280 : 2560) / W_ROWS;  // work items per tile
-    constexpr int CODE_LD = GU ? 640 : 160;           // code bytes per weight row
+    constexpr int NFB = (GU ? kGxU : kEmbd) / W_ROWS; // work items per tile
+    constexpr int CODE_LD = GU ? ROW_GU : ROW_D;      // code bytes per weight row
     constexpr size_t O_CODES = GU ? O_GU_CODES : O_D_CODES, O_SC = GU ? O_GU_SC : O_D_SC;
     constexpr int ACT_LD = NKB * AB;                  // bytes per activation row
     constexpr unsigned M2 = 0x03030303u;
@@ -577,7 +578,7 @@ expert_w11_kernel(const Batch b, const Tables tb, const uint8_t* __restrict__ ac
                 for (int nt = 0; nt < 2; ++nt) {
                     const int r = 32 * wn + 16 * nt + l16;
                     if (r < nrows) {
-                        float* d = dm + (size_t) (row0 + r) * 2560 + rbase + 32 * wm + 16 * mt + hi;
+                        float* d = dm + (size_t) (row0 + r) * kEmbd + rbase + 32 * wm + 16 * mt + hi;
 #pragma unroll
                         for (int i = 0; i < 8; ++i) d[2 * i] = acc[mt][nt][i];
                     }
@@ -734,8 +735,8 @@ void experts(const Batch& b, int n_expert, int64_t n, const void* scratch, const
     // the most tiles the batch can have: every row in it, plus a partial tile per expert
     const int64_t tiles = (n + kTileRows - 1) / kTileRows + (b.e1 - b.e0);
 #if defined(__HIPCC__)
-    const unsigned g_gu = (unsigned) std::min<int64_t>(tiles * (1280 / W_ROWS), (int64_t) d.sms * wgp_blocks(d.occ_gu));
-    const unsigned g_d = (unsigned) std::min<int64_t>(tiles * (2560 / W_ROWS), (int64_t) d.sms * wgp_blocks(d.occ_d));
+    const unsigned g_gu = (unsigned) std::min<int64_t>(tiles * (kGxU / W_ROWS), (int64_t) d.sms * wgp_blocks(d.occ_gu));
+    const unsigned g_d = (unsigned) std::min<int64_t>(tiles * (kEmbd / W_ROWS), (int64_t) d.sms * wgp_blocks(d.occ_d));
     expert_w11_kernel<true><<<g_gu, W_THREADS, 0, s>>>(b, tb, (const uint8_t*) xa, src, (uint8_t*) ha, nullptr);
     expert_w11_kernel<false><<<g_d, W_THREADS, 0, s>>>(b, tb, (const uint8_t*) ha, src, nullptr, dm);
 #else

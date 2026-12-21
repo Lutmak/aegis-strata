@@ -41,12 +41,12 @@ static_assert(H == strata::core::kCompiledGeometry.n_embd && FF == strata::core:
 inline constexpr int QK = 64;       // QK2_0: weights per fp16 scale
 inline constexpr int QKA = 32;      // QK8_1/QK8_0: ACTIVATION elements per scale
 inline constexpr int BB = 18;       // bytes per 64-weight Q2_0 block: 2 fp16-scale + 16 codes
-inline constexpr int MAXC = H / QKA;             // 80 activation chunks across the widest reduction
+inline constexpr int MAXC = H / QKA;             // 64 activation chunks across the widest reduction
 inline constexpr int ROW_GU = H * 2 / 8;         // 512 B of codes per gate/up row
-inline constexpr int ROW_D = FF * 2 / 8;         // 160 B of codes per down row
-inline constexpr int SC_GU = H / QK;             // 40 weight blocks per gate/up row
-inline constexpr int SC_D = FF / QK;             // 10 weight blocks per down row
-inline constexpr size_t BLOB = 3ull * (H * FF * BB / QK);   // 1,382,400
+inline constexpr int ROW_D = FF * 2 / 8;         // 128 B of codes per down row
+inline constexpr int SC_GU = H / QK;             // 32 weight blocks per gate/up row
+inline constexpr int SC_D = FF / QK;             // 8 weight blocks per down row
+inline constexpr size_t BLOB = 3ull * (H * FF * BB / QK);   // 884,736
 
 // ---- the blob's internal layout (one expert) ----
 inline constexpr size_t O_GU_CODES = 0;

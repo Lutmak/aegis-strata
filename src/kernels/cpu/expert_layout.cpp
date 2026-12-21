@@ -430,8 +430,16 @@ bool expert_layout_load(const std::string& pack_dir, int64_t n_layers, int64_t n
         std::istringstream ss(line);
         long long l = -1, gt = -1, dt = -1;
         unsigned long long off = 0, blob = 0, go = 0, uo = 0, dox = 0;
-        if (!(ss >> l >> gt >> dt >> off >> blob) || l < 0 || l >= n_layers) {
+        if (!(ss >> l >> gt >> dt >> off >> blob)) {
             err = "native_experts.txt: a malformed line: " + line;
+            return false;
+        }
+        // A well-formed line for a layer this engine does not decode is its own mistake, and a common one:
+        // a pack built over block_count rather than the trunk carries the MTP block's experts too.
+        if (l < 0 || l >= n_layers) {
+            err = "native_experts.txt: layer " + std::to_string(l) + " is outside the trunk (" +
+                  std::to_string(n_layers) + " layers); repack with a tools/iq_pack.py that skips the "
+                  "nextn_predict_layers blocks";
             return false;
         }
         NativeFmt f;

@@ -436,8 +436,17 @@ def expert_layout(model: Model, src: pathlib.Path):
     exps = [n for n in T if n.startswith("blk.") and n.endswith("_exps.weight")]
     if not exps:
         return "the model has no expert tensors (blk.N.ffn_{gate,up,down}_exps.weight)"
-    n_layers = 1 + max(int(n.split(".")[1]) for n in exps)
-    n_expert = int(T["blk.0.ffn_gate_inp.weight"].shape[1])   # router rows = experts kept (pruned models ship < 512)
+    n_blocks = 1 + max(int(n.split(".")[1]) for n in exps)
+    # Qwen4 ships its multi-token-prediction block inside block_count, after the trunk, and that block carries
+    # routed experts of its own.  They are not part of the decode path the expert cache serves -- the engine reads
+    # the MTP runtime from its own directory (--mtp) -- and the engine refuses a layer index past the trunk.  So
+    # the trunk is what gets packed, and the MTP block's experts are left in the file.
+    arch = model.files[0].metadata.get("general.architecture", "")
+    n_mtp = int(model.files[0].metadata.get("%s.nextn_predict_layers" % arch, 0) or 0)
+    n_layers = n_blocks - n_mtp
+    if n_layers < 1:
+        return "nextn_predict_layers (%d) leaves no trunk in %d blocks" % (n_mtp, n_blocks)
+    n_expert = int(T["blk.0.ffn_gate_inp.weight"].shape[1])   # router rows = experts kept (pruned models ship fewer)
     if any(int(T["blk.%d.ffn_gate_inp.weight" % l].shape[1]) != n_expert for l in range(n_layers)):
         return "the routers disagree on the expert count; a per-layer pruned model cannot be packed"
     layout, lines, offset, n_split = [], [], 0, 0

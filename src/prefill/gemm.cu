@@ -778,6 +778,9 @@ bool dense_f32_on() {
 // columns), each from a T where the FP32 route (its conversions included) is the faster one or within ~7% of the FP16
 // call (the gate projection below ~1300 tokens, the 4096-column output projection near 4096) and well above the T
 // where the two stop agreeing bitwise.  Every other shape (a row slice of a weight too) keeps the FP16 call.
+// The thresholds below were measured on Qwen3.8-Flash-Next's projection shapes.  This engine is compiled for a
+// different geometry, so none of them match and every shape keeps the FP16 call - the conservative route.  New
+// thresholds need the same measurement on the shipped model; they are not guessed from the old ones.
 int64_t dense_f32_min_t(int64_t N, int64_t K) {
     if (K == 2560 && (N == 10240 || N == 12288)) return 256;
     if (K == 2560 && N == 6144) return 512;

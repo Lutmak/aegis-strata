@@ -12,6 +12,7 @@
 #include "strata/prefill/moe_iq4_w4a8.hpp"
 
 #include "strata/prefill/mmq_kq_abi.hpp"
+#include "geometry.cuh"
 
 #include <algorithm>
 #include <cstdio>
@@ -98,8 +99,8 @@ __global__ void copy1_kernel(const uint8_t* __restrict__ a, int64_t na, const ui
 // [2560][10] f16 (the layout of prefill/kernels.cu's blob_dequant_kernel).  A GGUF Q2_0 block is {f16 d; 16 code
 // bytes} with the same 2-bit codes in the same order, so a block is a scale and a 16-byte run of codes.
 __global__ void strata_q2_kernel(const uint8_t* __restrict__ blob, uint16_t* __restrict__ gu, uint16_t* __restrict__ dn) {
-    constexpr size_t O_D_CODES = (size_t) 1280 * 640, O_GU_SC = O_D_CODES + (size_t) 2560 * 160,
-                     O_D_SC = O_GU_SC + (size_t) 1280 * 40 * 2;
+    constexpr size_t O_D_CODES = (size_t) kGxU * ROW_GU, O_GU_SC = O_D_CODES + (size_t) kEmbd * ROW_D,
+                     O_D_SC = O_GU_SC + (size_t) kGxU * SC_GU * 2;
     const int64_t i = (int64_t) blockIdx.x * blockDim.x + threadIdx.x;   // one GGUF block
     const int64_t n_gu = 1280LL * 40, n_d = 2560LL * 10;
     const uint8_t* codes;
@@ -107,7 +108,7 @@ __global__ void strata_q2_kernel(const uint8_t* __restrict__ blob, uint16_t* __r
     uint16_t* out;
     if (i < n_gu) {
         const int64_t row = i / 40, b = i % 40;
-        codes = blob + row * 640 + b * 16;
+        codes = blob + row * ROW_GU + b * 16;
         scale = (const uint16_t*) (blob + O_GU_SC) + row * 40 + b;
         out = gu + i * 9;
     } else if (i < n_gu + n_d) {

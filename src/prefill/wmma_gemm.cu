@@ -573,6 +573,11 @@ __global__ void __launch_bounds__(256) kernel_hcdown(const uint16_t* __restrict_
 #endif
 }
 
+// INERT on this build.  N 320 / K 10240 is Qwen3.8-Flash-Next's hyper-connection down projection; this engine is
+// compiled for N 256 / K 8192, so `hcd_exact` below refuses on the shape and hipBLAS runs the projection instead.
+// The constants are kept as the record of what solution 1176 / 1177 was calibrated against: re-establishing the
+// bitwise claim needs gfx11 hardware and a fresh probe at the new shape, so it is not asserted here.
+//
 // S23/S (STRATA_HCD_EXACT=1): the HC down projection (N 320, K 10240, BF16 in, FP32 out) bitwise equal to hipBLASLt
 // solution 1176 / 1177 (MT32x96 / MT96x96, StaggerU 32, stride 256 B): every output is the k tiles of 32 accumulated in
 // order, 16 per WMMA, starting at k tile 4 * (token tile of 96 % 32) and wrapping (hcd_bit / hcd_perm probes: 0 of
